@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Ko-Kurikulum – Kolej Komuniti Bandar Darualaman</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; background: #f0f4f8; color: #1f2328; font-size: 14px; }
+
+    /* HEADER */
+    header { background: #1a3c6e; color: #fff; padding: 18px 28px; display: flex; align-items: center; gap: 16px; }
+    header img { width: 52px; height: 52px; }
+    header .hdr-text h1 { font-size: 18px; font-weight: 700; letter-spacing: .3px; }
+    header .hdr-text p  { font-size: 12px; opacity: .75; margin-top: 2px; }
+    header .spacer { flex: 1; }
+    header .badge { background: #3b82d4; border-radius: 6px; padding: 4px 12px; font-size: 12px; font-weight: 600; }
+
+    /* MAIN */
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 20px; }
+
+    /* STAT CARDS */
+    .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card { background: #fff; border-radius: 10px; padding: 18px 20px; border-left: 4px solid #3b82d4; }
+    .stat-card.green  { border-left-color: #22c55e; }
+    .stat-card.purple { border-left-color: #7c5cd8; }
+    .stat-card.orange { border-left-color: #f59e0b; }
+    .stat-card .label { font-size: 12px; color: #57606a; text-transform: uppercase; letter-spacing: .4px; }
+    .stat-card .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+    .stat-card .sub   { font-size: 11px; color: #57606a; margin-top: 2px; }
+
+    /* SECTION TITLE */
+    .section-title { font-size: 15px; font-weight: 700; color: #1a3c6e; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .section-title::before { content: ''; display: inline-block; width: 4px; height: 18px; background: #3b82d4; border-radius: 2px; }
+
+    /* CHART GRID */
+    .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .chart-grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .chart-card { background: #fff; border-radius: 10px; padding: 20px; }
+    .chart-card h3 { font-size: 13px; font-weight: 600; color: #57606a; margin-bottom: 12px; }
+    .chart-box { width: 100%; }
+
+    /* TABLE SECTION */
+    .table-section { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 24px; }
+    .table-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .table-toolbar input { flex: 1; min-width: 180px; padding: 7px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 13px; }
+    .btn { padding: 7px 16px; border-radius: 6px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+    .btn:hover { opacity: .85; }
+    .btn-green  { background: #22c55e; color: #fff; }
+    .btn-blue   { background: #3b82d4; color: #fff; }
+    .btn-purple { background: #7c5cd8; color: #fff; }
+    .btn-red    { background: #ef4444; color: #fff; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th { background: #f7f8fa; text-align: left; padding: 9px 12px; font-weight: 600; color: #57606a; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; }
+    tbody tr:hover { background: #f7f8fa; }
+    tbody td { padding: 9px 12px; vertical-align: middle; }
+    .badge-status { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .badge-akan  { background: #dbeafe; color: #1d4ed8; }
+    .badge-sedang { background: #dcfce7; color: #15803d; }
+    .badge-selesai { background: #f3f4f6; color: #6b7280; }
+    .badge-batal  { background: #fee2e2; color: #b91c1c; }
+
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 12px; padding: 28px; width: 480px; max-width: 95vw; }
+    .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 18px; color: #1a3c6e; }
+    .form-row { margin-bottom: 14px; }
+    .form-row label { display: block; font-size: 12px; font-weight: 600; color: #57606a; margin-bottom: 4px; }
+    .form-row input, .form-row select, .form-row textarea { width: 100%; padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 13px; font-family: inherit; }
+    .form-row textarea { resize: vertical; height: 70px; }
+    .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+
+    /* PAGINATION */
+    .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; }
+    .pagination button { padding: 4px 10px; border: 1px solid #e5e7eb; border-radius: 5px; background: #fff; cursor: pointer; }
+    .pagination button.active { background: #3b82d4; color: #fff; border-color: #3b82d4; }
+
+    /* FOOTER */
+    footer { text-align: center; padding: 18px; font-size: 11px; color: #57606a; border-top: 1px solid #e5e7eb; background: #fff; margin-top: 8px; }
+
+    @media (max-width: 768px) {
+      .stat-row { grid-template-columns: 1fr 1fr; }
+      .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-text">
+    <h1>🎓 Dashboard Ko-Kurikulum & Aktiviti Pelajar</h1>
+    <p>Kolej Komuniti Bandar Darualaman &nbsp;|&nbsp; Tahun 2026</p>
+  </div>
+  <div class="spacer"></div>
+  <div class="badge" id="lastUpdated">Dikemaskini: —</div>
+</header>
+
+<main>
+
+  <!-- STAT CARDS -->
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="label">Jumlah Pelajar Aktif</div>
+      <div class="value" id="statPelajar">611</div>
+      <div class="sub">Dalam sekurang-kurangnya 1 kelab</div>
+    </div>
+    <div class="stat-card green">
+      <div class="label">Aktiviti Dijalankan</div>
+      <div class="value" id="statAktiviti">73</div>
+      <div class="sub">Sepanjang tahun 2026</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="label">Purata Markah KoKu</div>
+      <div class="value" id="statMarkah">74.2</div>
+      <div class="sub">Daripada 100 markah penuh</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="label">Kelab / Persatuan</div>
+      <div class="value">7</div>
+      <div class="sub">Aktif pada semester ini</div>
+    </div>
+  </div>
+
+  <!-- CHART ROW 1 -->
+  <p class="section-title">Penyertaan &amp; Trend</p>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <h3>Penyertaan Pelajar Mengikut Kelab / Persatuan</h3>
+      <div class="chart-box" id="chartKelab" style="height:300px"></div>
+    </div>
+    <div class="chart-card">
+      <h3>Trend Aktiviti Bulanan (Jan–Nov 2026)</h3>
+      <div class="chart-box" id="chartTrend" style="height:300px"></div>
+    </div>
+  </div>
+
+  <!-- CHART ROW 2 -->
+  <p class="section-title">Jenis &amp; Markah</p>
+  <div class="chart-grid-3">
+    <div class="chart-card">
+      <h3>Taburan Markah Ko-Kurikulum Mengikut Program</h3>
+      <div class="chart-box" id="chartMarkah" style="height:300px"></div>
+    </div>
+    <div class="chart-card">
+      <h3>Pecahan Jenis Aktiviti</h3>
+      <div class="chart-box" id="chartJenis" style="height:300px"></div>
+    </div>
+  </div>
+
+  <!-- CHART ROW 3 -->
+  <p class="section-title">Profil Pembangunan Pelajar</p>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <h3>Profil Kemahiran Pelajar vs Sasaran (Radar)</h3>
+      <div class="chart-box" id="chartRadar" style="height:300px"></div>
+    </div>
+    <div class="chart-card">
+      <h3>Penyertaan Mengikut Gender</h3>
+      <div class="chart-box" id="chartGender" style="height:300px"></div>
+    </div>
+  </div>
+
+  <!-- AKTIVITI TABLE -->
+  <p class="section-title">Senarai Aktiviti Ko-Kurikulum</p>
+  <div class="table-section">
+    <div class="table-toolbar">
+      <input type="text" id="searchAktiviti" placeholder="🔍  Cari nama aktiviti, kelab, atau PIC…" oninput="filterAktiviti()" />
+      <select id="filterStatus" onchange="filterAktiviti()" style="padding:7px 12px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;">
+        <option value="">Semua Status</option>
+        <option value="Akan Datang">Akan Datang</option>
+        <option value="Sedang Berjalan">Sedang Berjalan</option>
+        <option value="Selesai">Selesai</option>
+        <option value="Dibatalkan">Dibatalkan</option>
+      </select>
+      <button class="btn btn-blue" onclick="openModal()">+ Tambah Aktiviti</button>
+      <button class="btn btn-green" onclick="exportExcelAktiviti()">⬇ Export Excel</button>
+    </div>
+    <table id="tableAktiviti">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Nama Aktiviti</th>
+          <th>Kelab / Persatuan</th>
+          <th>Tarikh</th>
+          <th>Lokasi</th>
+          <th>PIC</th>
+          <th>Penyertaan</th>
+          <th>Status</th>
+          <th>Tindakan</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyAktiviti"></tbody>
+    </table>
+    <div class="pagination" id="paginationAktiviti"></div>
+  </div>
+
+</main>
+
+<!-- MODAL TAMBAH AKTIVITI -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Tambah Aktiviti Baharu</h2>
+    <div class="form-row">
+      <label>Nama Aktiviti *</label>
+      <input type="text" id="fNama" placeholder="cth. Hari Sukan Tahunan" />
+    </div>
+    <div class="form-row">
+      <label>Kelab / Persatuan *</label>
+      <select id="fKelab">
+        <option value="">-- Pilih --</option>
+        <option>Kelab Sukan</option>
+        <option>Kelab Komputer</option>
+        <option>Persatuan Bahasa</option>
+        <option>Kelab Muzik</option>
+        <option>Persatuan Islam</option>
+        <option>Kelab Seni</option>
+        <option>Kelab Entrepreneur</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Tarikh *</label>
+      <input type="date" id="fTarikh" />
+    </div>
+    <div class="form-row">
+      <label>Lokasi</label>
+      <input type="text" id="fLokasi" placeholder="cth. Dewan Serbaguna KKBDA" />
+    </div>
+    <div class="form-row">
+      <label>Pegawai Bertanggungjawab (PIC)</label>
+      <input type="text" id="fPIC" placeholder="Nama pegawai" />
+    </div>
+    <div class="form-row">
+      <label>Jangkaan Penyertaan</label>
+      <input type="number" id="fPenyertaan" placeholder="0" min="0" />
+    </div>
+    <div class="form-row">
+      <label>Status</label>
+      <select id="fStatus">
+        <option>Akan Datang</option>
+        <option>Sedang Berjalan</option>
+        <option>Selesai</option>
+        <option>Dibatalkan</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Catatan</label>
+      <textarea id="fCatatan" placeholder="Keterangan tambahan…"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn" style="background:#f3f4f6;color:#374151;" onclick="closeModal()">Batal</button>
+      <button class="btn btn-blue" onclick="saveAktiviti()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <strong>Kolej Komuniti Bandar Darualaman</strong> &nbsp;|&nbsp; Pegawai Pembangunan Pelajar &nbsp;|&nbsp; Dashboard Ko-Kurikulum &amp; Aktiviti Pelajar &nbsp;|&nbsp; 2026<br>
+  <span style="font-size:10px;color:#9ca3af;">Made with IBM Bob</span>
+</footer>
+
+<script>
+// ===================== DATA AKTIVITI =====================
+var aktivitiData = [
+  { id:1, nama:"Hari Sukan Tahunan KKBDA 2026", kelab:"Kelab Sukan", tarikh:"2026-03-15", lokasi:"Padang KKBDA", pic:"Tn. Hafizuddin", penyertaan:320, status:"Selesai", catatan:"Berjalan lancar" },
+  { id:2, nama:"Pertandingan Futsal Antara Program", kelab:"Kelab Sukan", tarikh:"2026-04-20", lokasi:"Gelanggang Sukan KKBDA", pic:"Pn. Suraya", penyertaan:88, status:"Selesai", catatan:"" },
+  { id:3, nama:"Hackathon Kolej 2026", kelab:"Kelab Komputer", tarikh:"2026-05-10", lokasi:"Makmal Komputer A", pic:"Tn. Azrul", penyertaan:65, status:"Selesai", catatan:"Tema: AI & Inovasi" },
+  { id:4, nama:"Majlis Tilawah Al-Quran", kelab:"Persatuan Islam", tarikh:"2026-06-02", lokasi:"Surau KKBDA", pic:"Ustaz Fauzi", penyertaan:110, status:"Selesai", catatan:"" },
+  { id:5, nama:"Forum Bahas Bahasa Melayu", kelab:"Persatuan Bahasa", tarikh:"2026-07-18", lokasi:"Dewan Kuliah 1", pic:"Pn. Rohani", penyertaan:55, status:"Selesai", catatan:"Peringkat kolej" },
+  { id:6, nama:"Konsert Malam Kebudayaan", kelab:"Kelab Muzik", tarikh:"2026-08-22", lokasi:"Dewan Serbaguna", pic:"En. Ridzwan", penyertaan:200, status:"Selesai", catatan:"" },
+  { id:7, nama:"Pameran Karya Seni Pelajar", kelab:"Kelab Seni", tarikh:"2026-09-05", lokasi:"Foyer Blok A", pic:"Pn. Norzila", penyertaan:120, status:"Selesai", catatan:"" },
+  { id:8, nama:"Entrepreneur Day 2026", kelab:"Kelab Entrepreneur", tarikh:"2026-10-12", lokasi:"Dataran KKBDA", pic:"Tn. Shahril", penyertaan:280, status:"Selesai", catatan:"Jualan produk pelajar" },
+  { id:9, nama:"Explorace Kepimpinan Pelajar", kelab:"Kelab Sukan", tarikh:"2026-11-08", lokasi:"Hutan Lipur Alor Setar", pic:"Pn. Suraya", penyertaan:95, status:"Selesai", catatan:"" },
+  { id:10, nama:"Bengkel Web Development", kelab:"Kelab Komputer", tarikh:"2026-11-25", lokasi:"Makmal Komputer B", pic:"Tn. Azrul", penyertaan:40, status:"Sedang Berjalan", catatan:"3 hari berturut-turut" },
+  { id:11, nama:"Majlis Anugerah Ko-Kurikulum 2026", kelab:"Kelab Sukan", tarikh:"2026-12-10", lokasi:"Dewan Serbaguna", pic:"Tn. Hafizuddin", penyertaan:400, status:"Akan Datang", catatan:"Majlis akhir tahun" },
+  { id:12, nama:"Pertandingan Nasyid Antara Kolej", kelab:"Persatuan Islam", tarikh:"2026-12-15", lokasi:"Dewan Serbaguna", pic:"Ustaz Fauzi", penyertaan:60, status:"Akan Datang", catatan:"Peringkat zon utara" },
+  { id:13, nama:"Karnival Keusahawanan Siswi", kelab:"Kelab Entrepreneur", tarikh:"2026-12-20", lokasi:"Dataran KKBDA", pic:"Tn. Shahril", penyertaan:150, status:"Akan Datang", catatan:"" },
+  { id:14, nama:"Pertandingan Melukis Digital", kelab:"Kelab Seni", tarikh:"2026-12-22", lokasi:"Makmal Komputer A", pic:"Pn. Norzila", penyertaan:35, status:"Akan Datang", catatan:"" },
+];
+
+var editingId = null;
+var currentPage = 1;
+var pageSize = 8;
+var filteredData = [...aktivitiData];
+
+// ===================== RENDER TABLE =====================
+function renderTable() {
+  var tbody = document.getElementById('tbodyAktiviti');
+  tbody.innerHTML = '';
+  var start = (currentPage - 1) * pageSize;
+  var pageData = filteredData.slice(start, start + pageSize);
+  if (pageData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:#9ca3af;">Tiada rekod dijumpai.</td></tr>';
+  }
+  pageData.forEach(function(a, idx) {
+    var statusClass = { 'Akan Datang':'akan', 'Sedang Berjalan':'sedang', 'Selesai':'selesai', 'Dibatalkan':'batal' }[a.status] || 'selesai';
+    var row = document.createElement('tr');
+    row.innerHTML = '<td>' + (start + idx + 1) + '</td>' +
+      '<td><strong>' + a.nama + '</strong>' + (a.catatan ? '<br><span style="color:#9ca3af;font-size:11px;">' + a.catatan + '</span>' : '') + '</td>' +
+      '<td>' + a.kelab + '</td>' +
+      '<td>' + formatDate(a.tarikh) + '</td>' +
+      '<td>' + a.lokasi + '</td>' +
+      '<td>' + a.pic + '</td>' +
+      '<td style="text-align:center;font-weight:600;">' + a.penyertaan + '</td>' +
+      '<td><span class="badge-status badge-' + statusClass + '">' + a.status + '</span></td>' +
+      '<td><button class="btn btn-blue btn-sm" onclick="editAktiviti(' + a.id + ')">✏️</button> <button class="btn btn-red btn-sm" onclick="deleteAktiviti(' + a.id + ')">🗑️</button></td>';
+    tbody.appendChild(row);
+  });
+  renderPagination();
+  updateStats();
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  var parts = d.split('-');
+  var months = ['','Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogos','Sep','Okt','Nov','Dis'];
+  return parts[2] + ' ' + months[parseInt(parts[1])] + ' ' + parts[0];
+}
+
+function renderPagination() {
+  var total = Math.ceil(filteredData.length / pageSize);
+  var pg = document.getElementById('paginationAktiviti');
+  pg.innerHTML = '';
+  if (total <= 1) return;
+  for (var i = 1; i <= total; i++) {
+    var btn = document.createElement('button');
+    btn.textContent = i;
+    if (i === currentPage) btn.classList.add('active');
+    btn.setAttribute('data-page', i);
+    btn.onclick = function() { currentPage = parseInt(this.getAttribute('data-page')); renderTable(); };
+    pg.appendChild(btn);
+  }
+}
+
+function updateStats() {
+  var totalPenyertaan = aktivitiData.reduce(function(s,a){ return s + (a.penyertaan||0); }, 0);
+  document.getElementById('statAktiviti').textContent = aktivitiData.length;
+}
+
+function filterAktiviti() {
+  var q = document.getElementById('searchAktiviti').value.toLowerCase();
+  var s = document.getElementById('filterStatus').value;
+  filteredData = aktivitiData.filter(function(a) {
+    var matchQ = !q || a.nama.toLowerCase().includes(q) || a.kelab.toLowerCase().includes(q) || a.pic.toLowerCase().includes(q);
+    var matchS = !s || a.status === s;
+    return matchQ && matchS;
+  });
+  currentPage = 1;
+  renderTable();
+}
+
+// ===================== MODAL =====================
+function openModal(id) {
+  editingId = id || null;
+  var m = document.getElementById('modalTitle');
+  if (id) {
+    m.textContent = 'Kemaskini Aktiviti';
+    var a = aktivitiData.find(function(x){ return x.id === id; });
+    if (a) {
+      document.getElementById('fNama').value = a.nama;
+      document.getElementById('fKelab').value = a.kelab;
+      document.getElementById('fTarikh').value = a.tarikh;
+      document.getElementById('fLokasi').value = a.lokasi;
+      document.getElementById('fPIC').value = a.pic;
+      document.getElementById('fPenyertaan').value = a.penyertaan;
+      document.getElementById('fStatus').value = a.status;
+      document.getElementById('fCatatan').value = a.catatan;
+    }
+  } else {
+    m.textContent = 'Tambah Aktiviti Baharu';
+    ['fNama','fLokasi','fPIC','fCatatan'].forEach(function(f){ document.getElementById(f).value = ''; });
+    document.getElementById('fKelab').value = '';
+    document.getElementById('fTarikh').value = '';
+    document.getElementById('fPenyertaan').value = '';
+    document.getElementById('fStatus').value = 'Akan Datang';
+  }
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+
+function saveAktiviti() {
+  var nama = document.getElementById('fNama').value.trim();
+  var kelab = document.getElementById('fKelab').value;
+  if (!nama || !kelab) { alert('Sila isi Nama Aktiviti dan Kelab.'); return; }
+  var rec = {
+    nama: nama,
+    kelab: kelab,
+    tarikh: document.getElementById('fTarikh').value,
+    lokasi: document.getElementById('fLokasi').value.trim(),
+    pic: document.getElementById('fPIC').value.trim(),
+    penyertaan: parseInt(document.getElementById('fPenyertaan').value) || 0,
+    status: document.getElementById('fStatus').value,
+    catatan: document.getElementById('fCatatan').value.trim()
+  };
+  if (editingId) {
+    var idx = aktivitiData.findIndex(function(x){ return x.id === editingId; });
+    if (idx !== -1) { rec.id = editingId; aktivitiData[idx] = rec; }
+  } else {
+    rec.id = Date.now();
+    aktivitiData.push(rec);
+  }
+  filteredData = [...aktivitiData];
+  filterAktiviti();
+  closeModal();
+}
+
+function editAktiviti(id) { openModal(id); }
+
+function deleteAktiviti(id) {
+  if (!confirm('Padam aktiviti ini?')) return;
+  aktivitiData = aktivitiData.filter(function(a){ return a.id !== id; });
+  filteredData = filteredData.filter(function(a){ return a.id !== id; });
+  renderTable();
+}
+
+// ===================== EXPORT EXCEL =====================
+function exportExcelAktiviti() {
+  var rows = [["#","Nama Aktiviti","Kelab/Persatuan","Tarikh","Lokasi","PIC","Penyertaan","Status","Catatan"]];
+  aktivitiData.forEach(function(a, i) {
+    rows.push([i+1, a.nama, a.kelab, a.tarikh, a.lokasi, a.pic, a.penyertaan, a.status, a.catatan]);
+  });
+  var ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [3,30,20,12,20,16,12,16,25].map(function(w){ return { wch: w }; });
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Aktiviti Ko-Kurikulum");
+
+  // Markah sheet
+  var rows2 = [["Program","Gred A (80-100)","Gred B (60-79)","Gred C (40-59)","Gagal (<40)"]];
+  var programs = ["DIT","DAT","DBM","DCE","DCS","DEM"];
+  var gradeA=[45,38,52,41,60,35], gradeB=[80,72,65,88,70,90], gradeC=[30,45,28,35,25,40], gradeD=[5,8,3,6,4,7];
+  programs.forEach(function(p,i){ rows2.push([p,gradeA[i],gradeB[i],gradeC[i],gradeD[i]]); });
+  var ws2 = XLSX.utils.aoa_to_sheet(rows2);
+  XLSX.utils.book_append_sheet(wb, ws2, "Markah Ko-Kurikulum");
+
+  // Kelab sheet
+  var rows3 = [["Kelab/Persatuan","Bilangan Ahli"]];
+  var kelab = ["Kelab Sukan","Kelab Komputer","Persatuan Bahasa","Kelab Muzik","Persatuan Islam","Kelab Seni","Kelab Entrepreneur"];
+  var ahli = [120,95,78,65,110,55,88];
+  kelab.forEach(function(k,i){ rows3.push([k,ahli[i]]); });
+  var ws3 = XLSX.utils.aoa_to_sheet(rows3);
+  XLSX.utils.book_append_sheet(wb, ws3, "Penyertaan Kelab");
+
+  XLSX.writeFile(wb, 'Dashboard_KoKurikulum_KKBDA_2026.xlsx');
+}
+
+// ===================== ECHARTS =====================
+function initCharts() {
+  // 1. Bar Kelab
+  var c1 = echarts.init(document.getElementById('chartKelab'));
+  c1.setOption({ tooltip:{trigger:'axis'}, grid:{left:'3%',right:'4%',bottom:'10%',containLabel:true},
+    xAxis:{type:'category',data:['Klab Sukan','Klab Komputer','Pst. Bahasa','Klab Muzik','Pst. Islam','Klab Seni','Klab Entrepreneur'],axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',name:'Ahli'},
+    series:[{name:'Bilangan Ahli',type:'bar',data:[120,95,78,65,110,55,88],itemStyle:{color:'#3b82d4',borderRadius:[4,4,0,0]},barMaxWidth:40}]
+  });
+
+  // 2. Line Trend
+  var c2 = echarts.init(document.getElementById('chartTrend'));
+  c2.setOption({ tooltip:{trigger:'axis'}, legend:{bottom:0,textStyle:{fontSize:11}},
+    grid:{left:'3%',right:'4%',bottom:'18%',containLabel:true},
+    xAxis:{type:'category',data:['Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ogs','Sep','Okt','Nov']},
+    yAxis:{type:'value'},
+    series:[
+      {name:'Jumlah Aktiviti',type:'line',data:[4,6,5,8,10,3,2,7,9,11,8],smooth:true,areaStyle:{opacity:.2},itemStyle:{color:'#3b82d4'},symbol:'circle'},
+      {name:'Penyertaan (×10)',type:'line',data:[20,30,40,50,70,20,10,50,60,80,60],smooth:true,areaStyle:{opacity:.15},itemStyle:{color:'#7c5cd8'},symbol:'circle'}
+    ]
+  });
+
+  // 3. Bar Stacked Markah
+  var c3 = echarts.init(document.getElementById('chartMarkah'));
+  c3.setOption({ tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    grid:{left:'3%',right:'4%',bottom:'18%',containLabel:true},
+    xAxis:{type:'category',data:['DIT','DAT','DBM','DCE','DCS','DEM']},
+    yAxis:{type:'value',name:'Pelajar'},
+    series:[
+      {name:'A (80-100)',type:'bar',stack:'g',data:[45,38,52,41,60,35],itemStyle:{color:'#22c55e'}},
+      {name:'B (60-79)',type:'bar',stack:'g',data:[80,72,65,88,70,90],itemStyle:{color:'#3b82d4'}},
+      {name:'C (40-59)',type:'bar',stack:'g',data:[30,45,28,35,25,40],itemStyle:{color:'#f59e0b'}},
+      {name:'Gagal',type:'bar',stack:'g',data:[5,8,3,6,4,7],itemStyle:{color:'#ef4444'}}
+    ]
+  });
+
+  // 4. Pie Jenis
+  var c4 = echarts.init(document.getElementById('chartJenis'));
+  c4.setOption({ tooltip:{trigger:'item',formatter:'{b}: {c}% ({d}%)'},
+    legend:{orient:'vertical',left:'left',textStyle:{fontSize:11}},
+    series:[{name:'Jenis Aktiviti',type:'pie',radius:['35%','65%'],center:['60%','50%'],
+      data:[
+        {name:'Sukan & Rekreasi',value:35,itemStyle:{color:'#3b82d4'}},
+        {name:'Kepimpinan',value:20,itemStyle:{color:'#7c5cd8'}},
+        {name:'Kebudayaan & Seni',value:18,itemStyle:{color:'#f59e0b'}},
+        {name:'Kesukarelawan',value:12,itemStyle:{color:'#22c55e'}},
+        {name:'Keusahawanan',value:10,itemStyle:{color:'#ef4444'}},
+        {name:'Akademik Luar',value:5,itemStyle:{color:'#06b6d4'}}
+      ],
+      emphasis:{itemStyle:{shadowBlur:10,shadowOffsetX:0,shadowColor:'rgba(0,0,0,0.3)'}}
+    }]
+  });
+
+  // 5. Radar
+  var c5 = echarts.init(document.getElementById('chartRadar'));
+  c5.setOption({ tooltip:{}, legend:{bottom:0,textStyle:{fontSize:11}},
+    radar:{indicator:[
+      {name:'Kepimpinan',max:100},{name:'Sukan',max:100},{name:'Kebudayaan',max:100},
+      {name:'Kesukarelawan',max:100},{name:'Keusahawanan',max:100},{name:'Akademik',max:100}
+    ]},
+    series:[{type:'radar',data:[
+      {value:[72,85,68,60,55,78],name:'Purata Pelajar',areaStyle:{opacity:.3},lineStyle:{color:'#3b82d4'},itemStyle:{color:'#3b82d4'}},
+      {value:[80,80,80,80,80,80],name:'Sasaran',lineStyle:{color:'#7c5cd8',type:'dashed'},itemStyle:{color:'#7c5cd8'}}
+    ]}]
+  });
+
+  // 6. Pie Gender
+  var c6 = echarts.init(document.getElementById('chartGender'));
+  c6.setOption({ tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{name:'Gender',type:'pie',radius:['35%','65%'],
+      data:[
+        {name:'Perempuan',value:342,itemStyle:{color:'#ec4899'}},
+        {name:'Lelaki',value:269,itemStyle:{color:'#3b82d4'}}
+      ],
+      label:{show:true,formatter:'{b}\n{c} pelajar'},
+      emphasis:{itemStyle:{shadowBlur:10}}
+    }]
+  });
+
+  window.addEventListener('resize', function() {
+    [c1,c2,c3,c4,c5,c6].forEach(function(c){ c.resize(); });
+  });
+}
+
+// ===================== INIT =====================
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('lastUpdated').textContent = 'Dikemaskini: ' + new Date().toLocaleDateString('ms-MY', {day:'numeric',month:'long',year:'numeric'});
+  renderTable();
+  initCharts();
+});
+document.getElementById('modalOverlay').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+</script>
+</body>
+</html>
